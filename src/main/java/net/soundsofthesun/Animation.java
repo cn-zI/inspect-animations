@@ -4,9 +4,9 @@ import net.minecraft.util.StringRepresentable;
 
 public enum Animation implements StringRepresentable {
     NONE(0, "none"),
-    TURN(1, "flip"),
+    TURN(1, "turn"),
     TOSS(2, "toss"),
-    FLIP(3, "turn"),
+    FLIP(3, "flip"),
     FLOURISH(4, "flourish");
 
     private final int id;
