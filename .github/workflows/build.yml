@@ -14,7 +14,7 @@ on:
     branches: [ master ]
 
 concurrency:
-  group: build-${{ github.workflow }}-${{ github.ref }}
+  group: build-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 permissions:
@@ -40,12 +40,14 @@ jobs:
           SELECTED: ${{ inputs.versions }}
         run: |
           set -euo pipefail
+          # "java" is the compile toolchain required by the Minecraft version,
+          # "gradle" is the JVM Gradle itself runs on (Stonecutter needs >= 21).
           ALL='[
-            {"version": "1.20.1",  "java": "17"},
-            {"version": "1.20.4",  "java": "17"},
-            {"version": "1.21.1",  "java": "21"},
-            {"version": "1.21.11", "java": "21"},
-            {"version": "26.1",    "java": "25"}
+            {"version": "1.20.1",  "java": "17", "gradle": "21"},
+            {"version": "1.20.4",  "java": "17", "gradle": "21"},
+            {"version": "1.21.1",  "java": "21", "gradle": "21"},
+            {"version": "1.21.11", "java": "21", "gradle": "21"},
+            {"version": "26.1",    "java": "25", "gradle": "25"}
           ]'
           MATRIX=$(jq -c --arg sel "${SELECTED:-}" '
             ($sel | split(" ") | map(select(length > 0))) as $want
@@ -69,21 +71,40 @@ jobs:
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Set up JDK ${{ matrix.java }}
-        uses: actions/setup-java@v4
+      - name: Install target JDK ${{ matrix.java }}
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
+          set-default: false
+
+      - name: Install Gradle JDK ${{ matrix.gradle }}
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.gradle }}
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Build ${{ matrix.version }}
         env:
           MC: ${{ matrix.version }}
-        run: ./gradlew ":${MC}:buildAndCollect" ${LOOM_MIRROR_ARGS} --stacktrace
+        run: |
+          set -euo pipefail
+          # Let Gradle find the already-installed JDKs instead of downloading
+          # new toolchains from Foojay.
+          paths=""
+          for v in 8 11 17 21 25; do
+            eval "p=\${JAVA_HOME_${v}_X64:-}"
+            [ -n "$p" ] && paths="${paths:+$paths,}$p"
+          done
+          echo "Toolchains: ${paths:-<auto>}"
+          ./gradlew ":${MC}:buildAndCollect" ${LOOM_MIRROR_ARGS} \
+            -Dorg.gradle.java.installations.paths="$paths" \
+            --stacktrace
 
       - name: Collect jars
         run: |
@@ -94,7 +115,7 @@ jobs:
           ls -l dist
 
       - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: inspect-animations-${{ matrix.version }}
           path: dist/*.jar
