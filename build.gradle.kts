@@ -10,6 +10,12 @@ plugins {
 }
 
 fletchingTable {
+    // NOTE: keep the entries in fabric.mod.json as plain strings. The plugin appends every
+    // found mixin config as a plain string and only de-duplicates against plain strings, so an
+    // `{"config": ..., "environment": "client"}` entry would end up in the array twice and
+    // Fabric Loader refuses to start with "Non-unique Mixin config name".
+    // The generated client config puts every mixin into its "client" array, which is skipped
+    // on a dedicated server anyway.
     mixins.register("client") {
         mixin("default", "inspect-animations.client.mixins.json") {
             environment = MixinEnvironment.Env.CLIENT

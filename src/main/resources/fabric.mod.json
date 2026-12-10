@@ -26,10 +26,7 @@
   },
   "mixins": [
     "inspect-animations.mixins.json",
-    {
-      "config": "inspect-animations.client.mixins.json",
-      "environment": "client"
-    }
+    "inspect-animations.client.mixins.json"
   ],
   "accessWidener": "inspect-animations.ct",
   "depends": {
