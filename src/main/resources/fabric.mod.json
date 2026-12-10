@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "id": "${id}",
+  "version": "${version}",
+  "name": "${name}",
+  "description": "Inspect your items with cool animations!",
+  "authors": [
+    "SoundsoftheSun"
+  ],
+  "contact": {
+    "homepage": "https://git.soundsofthesun.net"
+  },
+  "license": "Apache-2.0",
+  "icon": "assets/inspect-animations/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "net.soundsofthesun.Inspect"
+    ],
+    "client": [
+      "net.soundsofthesun.client.InspectClient"
+    ],
+    "modmenu": [
+      "net.soundsofthesun.client.InspectConfig"
+    ]
+  },
+  "mixins": [
+    "inspect-animations.mixins.json",
+    {
+      "config": "inspect-animations.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "accessWidener": "inspect-animations.ct",
+  "depends": {
+    "fabricloader": ">=0.17",
+    "minecraft": "${minecraft}",
+    "fabric-api": "*",
+    "modmenu": ">=${modmenu}",
+    "yet_another_config_lib_v3": ">=${yacl}"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "required": true,
+  "package": "net.soundsofthesun.client.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "client": [
+    "ItemInHandRendererMixin",
+    "AvatarRendererMixin",
+    "HumanoidModelMixin",
+    "ItemInHandLayerMixin",
+    "states.AbstractClientPlayerMixin",
+    "states.AvatarRenderStateMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  },
+  "mixins": [
+  ]
+}

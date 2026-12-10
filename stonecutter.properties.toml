@@ -1,0 +1,48 @@
+# See https://stonecutter.kikugie.dev/wiki/config/properties#centralized-properties
+mod.id = "inspect-animations"
+mod.name = "Inspect Animations"
+mod.group = "net.soundsofthesun"
+mod.version = "0.1.0"
+
+deps.fabric_loader = "0.19.2"
+loomx.loom_version = "1.16-SNAPSHOT"
+
+["1.20.1"]
+mod.mc_compat = "1.20.1"
+mod.mc_releases = ["1.20.1"]
+
+deps.fabric_api = "0.92.8+1.20.1"
+deps.modmenu_version = "7.2.2"
+deps.yacl_version = "3.6.6+1.20.1-fabric"
+
+["1.20.4"]
+mod.mc_compat = "1.20.4"
+mod.mc_releases = ["1.20.4"]
+
+deps.fabric_api = "0.97.3+1.20.4"
+deps.modmenu_version = "9.2.0"
+deps.yacl_version = "3.6.6+1.20.4-fabric"
+
+["1.21.1"]
+mod.mc_compat = ">=1.21 <=1.21.1"
+mod.mc_releases = ["1.21", "1.21.1"]
+
+deps.fabric_api = "0.116.10+1.21.1"
+deps.modmenu_version = "11.0.4"
+deps.yacl_version = "3.8.2+1.21.1-fabric"
+
+["1.21.11"]
+mod.mc_compat = "1.21.11"
+mod.mc_releases = ["1.21.11"]
+
+deps.fabric_api = "0.141.3+1.21.11"
+deps.modmenu_version = "17.0.0"
+deps.yacl_version = "3.8.2+1.21.11-fabric"
+
+["26.1"]
+mod.mc_compat = "~26.1"
+mod.mc_releases = ["26.1", "26.1.1"]
+
+deps.fabric_api = "0.145.3+26.1.1"
+deps.modmenu_version = "18.0.0-beta.1"
+deps.yacl_version = "3.9.3+26.1-fabric"
