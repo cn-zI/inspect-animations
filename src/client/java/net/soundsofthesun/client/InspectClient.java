@@ -61,16 +61,30 @@ public class InspectClient implements ClientModInitializer {
 	//? }
 
 	// Key bindings
-	//? if >=26.1 {
-	KeyMapping inspectKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key."+Inspect.MOD_ID+".inspect", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, CATEGORY));
-	KeyMapping modKey = KeyMappingHelper.registerKeyMapping(new KeyMapping( "key."+Inspect.MOD_ID+".mod", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_SHIFT, CATEGORY));
-	//? } else if >=1.21.11 {
-	/*KeyMapping inspectKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key."+Inspect.MOD_ID+".inspect", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, CATEGORY));
-	KeyMapping modKey = KeyBindingHelper.registerKeyBinding(new KeyMapping( "key."+Inspect.MOD_ID+".mod", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_SHIFT, CATEGORY));
-	*///? } else {
-	/*KeyMapping inspectKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key."+Inspect.MOD_ID+".inspect", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, "inspect_category"));
-	KeyMapping modKey = KeyBindingHelper.registerKeyBinding(new KeyMapping( "key."+Inspect.MOD_ID+".mod", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_SHIFT, "inspect_category"));
-	*///? }
+	KeyMapping inspectKey;
+	KeyMapping modKey;
+	KeyMapping turnKey;
+	KeyMapping tossKey;
+	KeyMapping flipKey;
+	KeyMapping randomKey;
+
+	public InspectClient() {
+		//? if >=26.1 {
+		inspectKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key."+Inspect.MOD_ID+".inspect", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, CATEGORY));
+		modKey = KeyMappingHelper.registerKeyMapping(new KeyMapping( "key."+Inspect.MOD_ID+".mod", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_SHIFT, CATEGORY));
+		turnKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key."+Inspect.MOD_ID+".turn", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, CATEGORY));
+		tossKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key."+Inspect.MOD_ID+".toss", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, CATEGORY));
+		flipKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key."+Inspect.MOD_ID+".flip", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY));
+		randomKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key."+Inspect.MOD_ID+".random", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, CATEGORY));
+		//? } else {
+		/*inspectKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key."+Inspect.MOD_ID+".inspect", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, CATEGORY));
+		modKey = KeyBindingHelper.registerKeyBinding(new KeyMapping( "key."+Inspect.MOD_ID+".mod", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_SHIFT, CATEGORY));
+		turnKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key."+Inspect.MOD_ID+".turn", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, CATEGORY));
+		tossKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key."+Inspect.MOD_ID+".toss", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, CATEGORY));
+		flipKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key."+Inspect.MOD_ID+".flip", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY));
+		randomKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key."+Inspect.MOD_ID+".random", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, CATEGORY));
+		*///? }
+	}
 
 	static void sendPayload(int playerId, int animationId, int duration, int loops) {
 		if (handshake) {
@@ -84,34 +98,49 @@ public class InspectClient implements ClientModInitializer {
 	}
 
 	static void sendAnimation(LocalPlayer player) {
-		// ========================================================================
-		// 【修复点】：强制同步物品，防止动作被渲染回调秒杀
-		// ========================================================================
 		Animations.lastHeldItem = player.getItemInHand(InteractionHand.MAIN_HAND);
-
 		ItemStack item = player.getItemInHand(InteractionHand.MAIN_HAND);
 		if (item.isEmpty() || player.isUsingItem()) return;
 		if (InspectConfig.doCustomBlockAnimation && item.getItem() instanceof BlockItem) selectedAnimation = InspectConfig.customBlockAnimation;
 		else Animations.checkCustomItemAnimation(item);
 		
-		switch (selectedAnimation) {
+		// 复用带参数的方法
+		sendAnimation(player, selectedAnimation);
+	}
+
+	// 【修复点】：补充 26.3 的直接触发方法，同步物品，防止卡顿
+	static void sendAnimation(LocalPlayer player, Animation animation) {
+		Animations.lastHeldItem = player.getItemInHand(InteractionHand.MAIN_HAND);
+		ItemStack item = player.getItemInHand(InteractionHand.MAIN_HAND);
+		if (item.isEmpty() || player.isUsingItem()) return;
+
+		if (animation == Animation.RANDOM) {
+			Animation randAnim = Animation.getById(player.getRandom().nextInt(1, 5));
+			// 因为底层拦截了 FLOURISH，这里做个保险
+			while (!Animations.isEnabled(randAnim)) {
+				randAnim = Animation.getById(player.getRandom().nextInt(1, 5));
+			}
+			animation = randAnim;
+		}
+
+		switch (animation) {
 			case TOSS -> {
 				isInspecting = true;
-				sendPayload(player.getId(), selectedAnimation.getId(), InspectConfig.tossDuration, Animations.tossLoops);
-				setPlayerAnimationState(player, selectedAnimation, InspectConfig.tossDuration, Animations.tossLoops);
+				sendPayload(player.getId(), animation.getId(), InspectConfig.tossDuration, Animations.tossLoops);
+				setPlayerAnimationState(player, animation, InspectConfig.tossDuration, Animations.tossLoops);
 			}
 			case TURN -> {
 				isInspecting = true;
-				sendPayload(player.getId(), selectedAnimation.getId(), InspectConfig.turnDuration, Animations.turnLoops);
-				setPlayerAnimationState(player, selectedAnimation, InspectConfig.turnDuration, Animations.turnLoops);
+				sendPayload(player.getId(), animation.getId(), InspectConfig.turnDuration, Animations.turnLoops);
+				setPlayerAnimationState(player, animation, InspectConfig.turnDuration, Animations.turnLoops);
 			}
 			case FLIP -> {
 				isInspecting = true;
-				sendPayload(player.getId(), selectedAnimation.getId(), InspectConfig.flipDuration, InspectConfig.flipLoops-1);
-				setPlayerAnimationState(player, selectedAnimation, InspectConfig.flipDuration, InspectConfig.flipLoops-1);
+				sendPayload(player.getId(), animation.getId(), InspectConfig.flipDuration, InspectConfig.flipLoops-1);
+				setPlayerAnimationState(player, animation, InspectConfig.flipDuration, InspectConfig.flipLoops-1);
 			}
 			case FLOURISH -> {
-				// 【修改点】：彻底禁用，不发送也不渲染
+				// 已经被彻底禁用了，什么都不做
 			}
 		}
 	}
@@ -229,9 +258,15 @@ public class InspectClient implements ClientModInitializer {
 		});
 
 		ClientTickEvents.END_CLIENT_TICK.register(minecraft -> {
-			// Handle keybinds
+			if (minecraft.player == null) return;
+
+			// 【修复点】：恢复 4~8 键的独立快捷键注册和触发
+			while (turnKey.consumeClick()) { sendAnimation(minecraft.player, Animation.TURN); }
+			while (tossKey.consumeClick()) { sendAnimation(minecraft.player, Animation.TOSS); }
+			while (flipKey.consumeClick()) { sendAnimation(minecraft.player, Animation.FLIP); }
+			while (randomKey.consumeClick()) { sendAnimation(minecraft.player, Animation.RANDOM); }
+
 			while (inspectKey.consumeClick()) {
-				if (minecraft.player == null) return;
 				if (modKey.isDown()) {
 					// Cycle through animations when the mod key is held down
 					selectedAnimation = Animations.cycle(selectedAnimation);
@@ -266,7 +301,6 @@ public class InspectClient implements ClientModInitializer {
 			});
 		*///? }
 		});
-
 
 		ClientPlayConnectionEvents.DISCONNECT.register((listener, mc) -> {
 			log.debug("Disconnecting from server: resetting handshake");
