@@ -1,0 +1,102 @@
+name: Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: 'Stonecutter versions to build, space separated (empty = all)'
+        type: string
+        default: ''
+  push:
+    branches: [ master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ master ]
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # GitHub-hosted runners are not located in China, so bypass the BMCLAPI
+  # mirrors configured in gradle.properties and use Mojang's official endpoints.
+  LOOM_MIRROR_ARGS: >-
+    -Ploom_libraries_base=https://libraries.minecraft.net/
+    -Ploom_resources_base=https://resources.download.minecraft.net/
+
+jobs:
+  prepare:
+    name: Resolve build matrix
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - name: Resolve matrix
+        id: matrix
+        env:
+          SELECTED: ${{ inputs.versions }}
+        run: |
+          set -euo pipefail
+          ALL='[
+            {"version": "1.20.1",  "java": "17"},
+            {"version": "1.20.4",  "java": "17"},
+            {"version": "1.21.1",  "java": "21"},
+            {"version": "1.21.11", "java": "21"},
+            {"version": "26.1",    "java": "25"}
+          ]'
+          MATRIX=$(jq -c --arg sel "${SELECTED:-}" '
+            ($sel | split(" ") | map(select(length > 0))) as $want
+            | if ($want | length) == 0 then .
+              else map(select(.version as $v | $want | index($v))) end
+          ' <<< "$ALL")
+          if [ "$MATRIX" = "[]" ]; then
+            echo "::error::No matching versions in: ${SELECTED:-}"
+            exit 1
+          fi
+          echo "Building: $MATRIX"
+          echo "matrix={\"include\":$MATRIX}" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: ${{ matrix.version }}
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ matrix.java }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build ${{ matrix.version }}
+        env:
+          MC: ${{ matrix.version }}
+        run: ./gradlew ":${MC}:buildAndCollect" ${LOOM_MIRROR_ARGS} --stacktrace
+
+      - name: Collect jars
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          find . -path '*/build/libs/*' -name '*.jar' -exec cp -v {} dist/ \;
+          test -n "$(ls -A dist)"
+          ls -l dist
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: inspect-animations-${{ matrix.version }}
+          path: dist/*.jar
+          if-no-files-found: error
+          retention-days: 14
