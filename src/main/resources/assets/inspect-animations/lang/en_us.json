@@ -33,7 +33,11 @@
   "inspect-animationsoption.custom_block_animation.selector": "Use a custom animation for all Blocks",
   "inspect-animationsoption.custom_block_animation.selector.description": "Custom block animations will override per-item animations",
   "key.category.inspect-animations.inspect_category": "Inspect Animations",
+  "key.inspect-animations.flip": "Flip",
   "key.inspect-animations.inspect": "Inspect",
   "key.inspect-animations.mod": "Modifier",
+  "key.inspect-animations.random": "Random Animation",
+  "key.inspect-animations.toss": "Toss",
+  "key.inspect-animations.turn": "Turn",
   "text.inspect-animations.switch_animation": "Changed animation to: "
 }

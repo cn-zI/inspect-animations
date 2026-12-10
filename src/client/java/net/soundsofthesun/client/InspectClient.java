@@ -25,6 +25,7 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 
 //? if >=26.1 {
 	import net.fabricmc.fabric.api.event.player.ItemEvents;
@@ -76,13 +77,20 @@ public class InspectClient implements ClientModInitializer {
 		tossKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key."+Inspect.MOD_ID+".toss", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, CATEGORY));
 		flipKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key."+Inspect.MOD_ID+".flip", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY));
 		randomKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key."+Inspect.MOD_ID+".random", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, CATEGORY));
-		//? } else {
+		//? } else if >=1.21.11 {
 		/*inspectKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key."+Inspect.MOD_ID+".inspect", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, CATEGORY));
 		modKey = KeyBindingHelper.registerKeyBinding(new KeyMapping( "key."+Inspect.MOD_ID+".mod", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_SHIFT, CATEGORY));
 		turnKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key."+Inspect.MOD_ID+".turn", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, CATEGORY));
 		tossKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key."+Inspect.MOD_ID+".toss", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, CATEGORY));
 		flipKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key."+Inspect.MOD_ID+".flip", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY));
 		randomKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key."+Inspect.MOD_ID+".random", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, CATEGORY));
+		*///? } else {
+		/*inspectKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key."+Inspect.MOD_ID+".inspect", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, "inspect_category"));
+		modKey = KeyBindingHelper.registerKeyBinding(new KeyMapping( "key."+Inspect.MOD_ID+".mod", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_SHIFT, "inspect_category"));
+		turnKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key."+Inspect.MOD_ID+".turn", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, "inspect_category"));
+		tossKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key."+Inspect.MOD_ID+".toss", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, "inspect_category"));
+		flipKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key."+Inspect.MOD_ID+".flip", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, "inspect_category"));
+		randomKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key."+Inspect.MOD_ID+".random", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, "inspect_category"));
 		*///? }
 	}
 
@@ -114,15 +122,6 @@ public class InspectClient implements ClientModInitializer {
 		ItemStack item = player.getItemInHand(InteractionHand.MAIN_HAND);
 		if (item.isEmpty() || player.isUsingItem()) return;
 
-		if (animation == Animation.RANDOM) {
-			Animation randAnim = Animation.getById(player.getRandom().nextInt(1, 5));
-			// 因为底层拦截了 FLOURISH，这里做个保险
-			while (!Animations.isEnabled(randAnim)) {
-				randAnim = Animation.getById(player.getRandom().nextInt(1, 5));
-			}
-			animation = randAnim;
-		}
-
 		switch (animation) {
 			case TOSS -> {
 				isInspecting = true;
@@ -143,6 +142,18 @@ public class InspectClient implements ClientModInitializer {
 				// 已经被彻底禁用了，什么都不做
 			}
 		}
+	}
+
+	// 【修复点】：随机动画没有对应的枚举常量（它不参与网络协议），
+	// 因此在这里从已启用的动画中挑一个再交给上面的方法发送。
+	static void sendRandomAnimation(LocalPlayer player) {
+		List<Animation> candidates = Arrays.asList(Animation.TURN, Animation.TOSS, Animation.FLIP)
+				.stream().filter(Animations::isEnabled).toList();
+		if (candidates.isEmpty()) {
+			log.debug("Random animation skipped: no enabled animation");
+			return;
+		}
+		sendAnimation(player, candidates.get(player.getRandom().nextInt(candidates.size())));
 	}
 
 	static void cancelAnimation(LocalPlayer player) {
@@ -264,7 +275,7 @@ public class InspectClient implements ClientModInitializer {
 			while (turnKey.consumeClick()) { sendAnimation(minecraft.player, Animation.TURN); }
 			while (tossKey.consumeClick()) { sendAnimation(minecraft.player, Animation.TOSS); }
 			while (flipKey.consumeClick()) { sendAnimation(minecraft.player, Animation.FLIP); }
-			while (randomKey.consumeClick()) { sendAnimation(minecraft.player, Animation.RANDOM); }
+			while (randomKey.consumeClick()) { sendRandomAnimation(minecraft.player); }
 
 			while (inspectKey.consumeClick()) {
 				if (modKey.isDown()) {
